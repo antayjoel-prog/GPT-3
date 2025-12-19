@@ -1,0 +1,811 @@
+<!doctype html>
+<html lang="es" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SITEL – Monitoreo Telecuidado</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial; }
+    .card { border: 1px solid rgba(15, 23, 42, .10); }
+    .table-sticky thead th { position: sticky; top: 0; z-index: 10; background: #0f172a; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+  </style>
+</head>
+
+<body class="h-full bg-slate-50 text-slate-900">
+  <!-- Topbar -->
+  <header class="bg-white card sticky top-0 z-40">
+    <div class="mx-auto max-w-7xl px-4 py-3 flex items-center gap-3">
+      <div class="flex items-center gap-2">
+        <div class="h-10 w-10 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold">S</div>
+        <div>
+          <div class="font-semibold leading-5">SITEL – Monitoreo de Telecuidado</div>
+          <div class="text-xs text-slate-500">Evaluación • Seguimiento • Alertas • Reportes • Auditoría</div>
+        </div>
+      </div>
+
+      <div class="ml-auto flex items-center gap-2">
+        <span id="clock" class="text-xs text-slate-500"></span>
+        <span class="rounded-full border px-3 py-1 text-xs bg-slate-50">Rol: <b id="roleName">Supervisor</b></span>
+        <button id="btnExportAll" class="rounded-lg px-3 py-2 text-sm bg-emerald-600 text-white hover:bg-emerald-700">
+          Exportar CSV (vista)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl px-4 py-6 space-y-6">
+    <!-- Filtros globales -->
+    <section class="bg-white card rounded-2xl p-4">
+      <div class="flex items-start gap-3 flex-wrap">
+        <div>
+          <div class="text-sm font-semibold">Filtros globales</div>
+          <div class="text-xs text-slate-500">Aplican a todos los tableros</div>
+        </div>
+
+        <div class="ml-auto flex flex-wrap gap-2">
+          <select id="fDep" class="rounded-lg border px-3 py-2 text-sm bg-white">
+            <option value="">Departamento</option>
+          </select>
+          <select id="fProv" class="rounded-lg border px-3 py-2 text-sm bg-white">
+            <option value="">Provincia</option>
+          </select>
+          <select id="fDist" class="rounded-lg border px-3 py-2 text-sm bg-white">
+            <option value="">Distrito</option>
+          </select>
+
+          <select id="fRisk" class="rounded-lg border px-3 py-2 text-sm bg-white">
+            <option value="">Riesgo</option>
+            <option>Alto</option><option>Medio</option><option>Bajo</option>
+          </select>
+
+          <select id="fCase" class="rounded-lg border px-3 py-2 text-sm bg-white">
+            <option value="">Estado Caso</option>
+            <option>Activo</option><option>Cerrado</option>
+          </select>
+
+          <select id="fAlert" class="rounded-lg border px-3 py-2 text-sm bg-white">
+            <option value="">Estado Alerta</option>
+            <option>Abierta</option><option>En proceso</option><option>Cerrada</option><option>Vencida</option>
+          </select>
+
+          <input id="fDni" class="rounded-lg border px-3 py-2 text-sm bg-white w-44" placeholder="DNI" />
+          <input id="fName" class="rounded-lg border px-3 py-2 text-sm bg-white w-56" placeholder="Nombre" />
+          <input id="fFrom" type="date" class="rounded-lg border px-3 py-2 text-sm bg-white"/>
+          <input id="fTo" type="date" class="rounded-lg border px-3 py-2 text-sm bg-white"/>
+
+          <button id="btnApply" class="rounded-lg px-3 py-2 text-sm bg-slate-900 text-white hover:bg-slate-800">Aplicar</button>
+          <button id="btnClear" class="rounded-lg px-3 py-2 text-sm bg-slate-100 hover:bg-slate-200">Limpiar</button>
+        </div>
+      </div>
+
+      <div class="mt-3 flex flex-wrap gap-2 text-xs text-slate-600">
+        <span class="rounded-full border px-3 py-1 bg-slate-50">SLA sugerido: Alto ≤ 24h, Medio ≤ 72h, Bajo ≤ 7d</span>
+        <span class="rounded-full border px-3 py-1 bg-slate-50">Trazabilidad: toda acción genera log</span>
+        <span class="rounded-full border px-3 py-1 bg-slate-50">Calidad: DNI 8 dígitos, Teléfono 9 dígitos, duración obligatoria</span>
+      </div>
+    </section>
+
+    <!-- Tabs -->
+    <section class="bg-white card rounded-2xl p-2">
+      <div class="flex flex-wrap gap-2 p-2">
+        <button class="tabBtn rounded-xl px-4 py-2 text-sm bg-slate-900 text-white" data-tab="exec">Ejecutivo</button>
+        <button class="tabBtn rounded-xl px-4 py-2 text-sm bg-slate-100 hover:bg-slate-200" data-tab="ops">Operativo</button>
+        <button class="tabBtn rounded-xl px-4 py-2 text-sm bg-slate-100 hover:bg-slate-200" data-tab="cases">Casos</button>
+        <button class="tabBtn rounded-xl px-4 py-2 text-sm bg-slate-100 hover:bg-slate-200" data-tab="reports">Reportes</button>
+        <button class="tabBtn rounded-xl px-4 py-2 text-sm bg-slate-100 hover:bg-slate-200" data-tab="quality">Calidad</button>
+        <button class="tabBtn rounded-xl px-4 py-2 text-sm bg-slate-100 hover:bg-slate-200" data-tab="audit">Auditoría</button>
+      </div>
+    </section>
+
+    <!-- Ejecutivo -->
+    <section id="tab-exec" class="tabPane space-y-6">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-3">
+        <div class="bg-white card rounded-2xl p-4"><div class="text-xs text-slate-500">PAM activos</div><div id="kAct" class="text-2xl font-semibold mt-1">–</div><div class="text-xs text-slate-500 mt-2">Casos activos</div></div>
+        <div class="bg-white card rounded-2xl p-4"><div class="text-xs text-slate-500">Agenda hoy</div><div id="kAgenda" class="text-2xl font-semibold mt-1">–</div><div class="text-xs text-slate-500 mt-2">Programadas</div></div>
+        <div class="bg-white card rounded-2xl p-4"><div class="text-xs text-slate-500">% efectivas</div><div id="kEff" class="text-2xl font-semibold mt-1">–</div><div class="text-xs text-slate-500 mt-2">Realizadas/Programadas</div></div>
+        <div class="bg-white card rounded-2xl p-4"><div class="text-xs text-slate-500">Alertas activas</div><div id="kAlAct" class="text-2xl font-semibold mt-1">–</div><div class="text-xs text-slate-500 mt-2">Abiertas/Proceso</div></div>
+        <div class="bg-white card rounded-2xl p-4"><div class="text-xs text-slate-500">% cierre a tiempo</div><div id="kSla" class="text-2xl font-semibold mt-1">–</div><div class="text-xs text-slate-500 mt-2">Dentro SLA</div></div>
+        <div class="bg-white card rounded-2xl p-4"><div class="text-xs text-slate-500">Vencidas</div><div id="kOver" class="text-2xl font-semibold mt-1">–</div><div class="text-xs text-slate-500 mt-2">Backlog</div></div>
+      </div>
+
+      <div class="bg-white card rounded-2xl p-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <div class="font-semibold">Resumen ejecutivo</div>
+            <div class="text-xs text-slate-500">Semáforos y recomendaciones automáticas</div>
+          </div>
+          <span id="execMsg" class="text-xs text-slate-600"></span>
+        </div>
+        <div id="execFlags" class="mt-4 grid grid-cols-1 md:grid-cols-3 gap-3"></div>
+      </div>
+    </section>
+
+    <!-- Operativo -->
+    <section id="tab-ops" class="tabPane hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+        <div class="bg-white card rounded-2xl p-4 lg:col-span-2">
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="font-semibold">Cola operativa</div>
+              <div class="text-xs text-slate-500">Pendientes, no contestadas, reprogramadas</div>
+            </div>
+            <button class="rounded-lg px-3 py-2 text-sm bg-slate-900 text-white hover:bg-slate-800" id="btnExportQueue">Exportar cola</button>
+          </div>
+
+          <div class="mt-3 overflow-auto table-sticky rounded-xl border">
+            <table class="min-w-full text-sm">
+              <thead class="text-white">
+                <tr>
+                  <th class="text-left px-3 py-2">PAM</th>
+                  <th class="text-left px-3 py-2">DNI</th>
+                  <th class="text-left px-3 py-2">Territorio</th>
+                  <th class="text-left px-3 py-2">Próx. llamada</th>
+                  <th class="text-left px-3 py-2">Estado</th>
+                  <th class="text-left px-3 py-2">Riesgo</th>
+                  <th class="text-left px-3 py-2">Acción</th>
+                </tr>
+              </thead>
+              <tbody id="tblQueue" class="bg-white"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="bg-white card rounded-2xl p-4">
+          <div class="font-semibold">Críticos SLA</div>
+          <div class="text-xs text-slate-500">Alertas por vencer / sin primera acción</div>
+          <div id="critSla" class="mt-3 space-y-2"></div>
+
+          <div class="mt-6">
+            <div class="font-semibold">Acción de supervisión</div>
+            <div class="text-xs text-slate-500">Ejemplos: reasignación, prioridad, escalamiento</div>
+            <div class="mt-3 flex flex-col gap-2">
+              <button class="rounded-lg px-3 py-2 text-sm bg-slate-100 hover:bg-slate-200" onclick="logAction('Supervisión','Reasignación sugerida','Cola operativa')">Sugerir reasignación</button>
+              <button class="rounded-lg px-3 py-2 text-sm bg-slate-100 hover:bg-slate-200" onclick="logAction('Supervisión','Marcar prioridad','SLA crítico')">Marcar prioridad</button>
+              <button class="rounded-lg px-3 py-2 text-sm bg-rose-600 text-white hover:bg-rose-700" onclick="logAction('Supervisión','Escalar caso','Riesgo alto / SLA')">Escalar caso</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Casos -->
+    <section id="tab-cases" class="tabPane hidden space-y-6">
+      <div class="bg-white card rounded-2xl p-4">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div>
+            <div class="font-semibold">Explorador de casos</div>
+            <div class="text-xs text-slate-500">Detalle: evaluación (línea base) + seguimientos + alertas + bitácora</div>
+          </div>
+          <button class="rounded-lg px-3 py-2 text-sm bg-slate-900 text-white hover:bg-slate-800" id="btnExportCases">Exportar casos</button>
+        </div>
+
+        <div class="mt-3 overflow-auto table-sticky rounded-xl border">
+          <table class="min-w-full text-sm">
+            <thead class="text-white">
+              <tr>
+                <th class="text-left px-3 py-2">Caso</th>
+                <th class="text-left px-3 py-2">Nombre</th>
+                <th class="text-left px-3 py-2">DNI</th>
+                <th class="text-left px-3 py-2">Territorio</th>
+                <th class="text-left px-3 py-2">Riesgo</th>
+                <th class="text-left px-3 py-2">Estado</th>
+                <th class="text-left px-3 py-2">Última</th>
+                <th class="text-left px-3 py-2">Próxima</th>
+                <th class="text-left px-3 py-2">Alertas</th>
+                <th class="text-left px-3 py-2">Ver</th>
+              </tr>
+            </thead>
+            <tbody id="tblCases" class="bg-white"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Reportes -->
+    <section id="tab-reports" class="tabPane hidden space-y-6">
+      <div class="bg-white card rounded-2xl p-4">
+        <div class="font-semibold">Reportes institucionales</div>
+        <div class="text-xs text-slate-500">Exportables para dirección y control</div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 mt-4">
+          <div class="rounded-2xl border p-4 bg-slate-50">
+            <div class="font-semibold">Diario operativo</div>
+            <div class="text-xs text-slate-600 mt-1">Cola del día + críticos SLA + pendientes</div>
+            <button class="mt-3 rounded-lg px-3 py-2 text-sm bg-slate-900 text-white hover:bg-slate-800" onclick="exportCSV(view.queue,'reporte_diario_operativo.csv')">Exportar</button>
+          </div>
+          <div class="rounded-2xl border p-4 bg-slate-50">
+            <div class="font-semibold">Semanal ejecutivo</div>
+            <div class="text-xs text-slate-600 mt-1">KPIs + semáforos + recomendaciones</div>
+            <button class="mt-3 rounded-lg px-3 py-2 text-sm bg-slate-900 text-white hover:bg-slate-800" onclick="exportCSV([view.kpis],'reporte_semanal_ejecutivo.csv')">Exportar</button>
+          </div>
+          <div class="rounded-2xl border p-4 bg-slate-50">
+            <div class="font-semibold">Seguimiento por riesgo</div>
+            <div class="text-xs text-slate-600 mt-1">Casos por riesgo + vencimientos + alertas</div>
+            <button class="mt-3 rounded-lg px-3 py-2 text-sm bg-slate-900 text-white hover:bg-slate-800" onclick="exportCSV(view.cases,'reporte_seguimiento_riesgo.csv')">Exportar</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Calidad -->
+    <section id="tab-quality" class="tabPane hidden space-y-6">
+      <div class="bg-white card rounded-2xl p-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <div class="font-semibold">Calidad del dato</div>
+            <div class="text-xs text-slate-500">Validaciones mínimas para operación y auditoría</div>
+          </div>
+          <button class="rounded-lg px-3 py-2 text-sm bg-slate-900 text-white hover:bg-slate-800" id="btnExportQuality">Exportar calidad</button>
+        </div>
+
+        <div id="qualityCards" class="grid grid-cols-1 md:grid-cols-4 gap-3 mt-4"></div>
+
+        <div class="mt-3 overflow-auto table-sticky rounded-xl border">
+          <table class="min-w-full text-sm">
+            <thead class="text-white">
+              <tr>
+                <th class="text-left px-3 py-2">Caso</th>
+                <th class="text-left px-3 py-2">PAM</th>
+                <th class="text-left px-3 py-2">DNI OK</th>
+                <th class="text-left px-3 py-2">Tel OK</th>
+                <th class="text-left px-3 py-2">Duración OK</th>
+                <th class="text-left px-3 py-2">Obs.</th>
+              </tr>
+            </thead>
+            <tbody id="tblQuality" class="bg-white"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Auditoría -->
+    <section id="tab-audit" class="tabPane hidden space-y-6">
+      <div class="bg-white card rounded-2xl p-4">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div>
+            <div class="font-semibold">Auditoría y trazabilidad</div>
+            <div class="text-xs text-slate-500">Registro de acciones (quién/cuándo/qué)</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="fLog" class="rounded-lg border px-3 py-2 text-sm bg-white w-80" placeholder="Buscar en logs"/>
+            <button class="rounded-lg px-3 py-2 text-sm bg-slate-900 text-white hover:bg-slate-800" onclick="renderAll()">Filtrar</button>
+            <button class="rounded-lg px-3 py-2 text-sm bg-slate-100 hover:bg-slate-200" id="btnExportLogs">Exportar logs</button>
+          </div>
+        </div>
+
+        <div class="mt-3 overflow-auto table-sticky rounded-xl border">
+          <table class="min-w-full text-sm">
+            <thead class="text-white">
+              <tr>
+                <th class="text-left px-3 py-2">Fecha</th>
+                <th class="text-left px-3 py-2">Usuario</th>
+                <th class="text-left px-3 py-2">Acción</th>
+                <th class="text-left px-3 py-2">Contexto</th>
+                <th class="text-left px-3 py-2">Detalle</th>
+              </tr>
+            </thead>
+            <tbody id="tblLogs" class="bg-white"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Modal Detalle Caso -->
+    <div id="modalCase" class="fixed inset-0 hidden items-center justify-center bg-black/40 z-50 p-4">
+      <div class="bg-white rounded-2xl w-full max-w-3xl card">
+        <div class="p-4 border-b flex items-start gap-3">
+          <div class="flex-1">
+            <div id="mTitle" class="font-semibold text-lg">Detalle del caso</div>
+            <div id="mSub" class="text-xs text-slate-500">–</div>
+          </div>
+          <button class="rounded-lg px-3 py-2 text-sm bg-slate-100 hover:bg-slate-200" onclick="closeModal()">Cerrar</button>
+        </div>
+        <div class="p-4 space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div class="rounded-xl bg-slate-50 border p-3"><div class="text-xs text-slate-500">Riesgo</div><div id="mRisk" class="font-semibold mt-1">–</div></div>
+            <div class="rounded-xl bg-slate-50 border p-3"><div class="text-xs text-slate-500">Última llamada</div><div id="mLast" class="font-semibold mt-1">–</div></div>
+            <div class="rounded-xl bg-slate-50 border p-3"><div class="text-xs text-slate-500">Próxima llamada</div><div id="mNext" class="font-semibold mt-1">–</div></div>
+          </div>
+
+          <div class="rounded-xl border p-3">
+            <div class="font-semibold">Evaluación (línea base)</div>
+            <div id="mEval" class="text-sm text-slate-700 mt-2 leading-6">–</div>
+          </div>
+
+          <div class="rounded-xl border p-3">
+            <div class="font-semibold">Alertas</div>
+            <div id="mAlerts" class="mt-2 space-y-2"></div>
+          </div>
+
+          <div class="rounded-xl border p-3">
+            <div class="font-semibold">Bitácora</div>
+            <div id="mLog" class="mt-2 space-y-2 max-h-56 overflow-auto text-sm text-slate-700"></div>
+          </div>
+        </div>
+
+        <div class="p-4 border-t flex items-center justify-end gap-2">
+          <button class="rounded-lg px-3 py-2 text-sm bg-slate-100 hover:bg-slate-200" onclick="logAction('Caso','Registrar acción','Seguimiento registrado desde monitoreo')">Registrar acción</button>
+          <button class="rounded-lg px-3 py-2 text-sm bg-rose-600 text-white hover:bg-rose-700" onclick="logAction('Caso','Cerrar caso','Cierre por estabilización o egreso')">Cerrar caso</button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    const $ = (id)=>document.getElementById(id);
+
+    // reloj
+    function setClock(){
+      $("clock").textContent = new Date().toLocaleString("es-PE",{dateStyle:"medium", timeStyle:"short"});
+    }
+    setClock(); setInterval(setClock, 20000);
+
+    // SLA (parametrizable)
+    const SLA_H = { Alto:24, Medio:72, Bajo:24*7 };
+
+    // MOCK DATA (reemplazar por API/BD)
+    const people = [
+      { pid:"P-001", dni:"08234567", name:"María Elena Rodríguez Pérez", dep:"Lima", prov:"Lima", dist:"San Juan de Lurigancho", tel:"987654321" },
+      { pid:"P-002", dni:"06789012", name:"Rosa Amelia Quispe Huamán", dep:"Cusco", prov:"Cusco", dist:"Wanchaq", tel:"943210987" },
+      { pid:"P-003", dni:"09963741", name:"Bruno César Valdivia Paredes", dep:"Lima", prov:"Lima", dist:"Jesús María", tel:"954741852" }
+    ];
+
+    const cases = [
+      { cid:"C-1001", pid:"P-001", estado:"Activo", risk:"Medio", evalDate:"2025-12-17", evalText:"Evaluación completa. Red limitada. Requiere acompañamiento emocional y seguimiento quincenal.", lastCall:"2025-12-17", nextCall:"2025-12-31" },
+      { cid:"C-1002", pid:"P-002", estado:"Activo", risk:"Bajo", evalDate:"2025-12-17", evalText:"Riesgo bajo. Seguimiento preventivo mensual.", lastCall:"2025-12-17", nextCall:"2026-01-17" },
+      { cid:"C-1003", pid:"P-003", estado:"Activo", risk:"Alto", evalDate:"2025-12-17", evalText:"Riesgo alto por salud/aislamiento. Seguimiento intensivo y articulación.", lastCall:"2025-12-17", nextCall:"2025-12-24" }
+    ];
+
+    const calls = [
+      { cid:"C-1001", date:"2025-12-17", status:"Realizada", effective:true, durMin:10 },
+      { cid:"C-1001", date:"2025-12-31", status:"Pendiente", effective:false, durMin:0 },
+      { cid:"C-1003", date:"2025-12-17", status:"Realizada", effective:true, durMin:15 },
+      { cid:"C-1003", date:"2025-12-24", status:"Pendiente", effective:false, durMin:0 }
+    ];
+
+    const alerts = [
+      { aid:"A-9001", cid:"C-1003", type:"Salud", level:"Alto", state:"Abierta", created:"2025-12-17T10:10:00Z", firstAction:false, closed:null },
+      { aid:"A-9002", cid:"C-1001", type:"Emocional", level:"Medio", state:"En proceso", created:"2025-12-17T11:00:00Z", firstAction:true, closed:null }
+    ];
+
+    let logs = [
+      { ts:"2025-12-17T15:20:00Z", user:"Operador", area:"Caso", action:"Cierra evaluación", context:"C-1001", detail:"Riesgo medio, plan de seguimiento" }
+    ];
+
+    const view = { kpis:{}, queue:[], cases:[], quality:[], logs:[] };
+    const state = { tab:"exec", selectedCid:null, f:{} };
+
+    function fmt(d){ return d ? new Date(d).toLocaleDateString("es-PE") : "—"; }
+
+    function badge(text, kind){
+      const base="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium border";
+      const map = {
+        Alto: base+" bg-rose-50 text-rose-700 border-rose-200",
+        Medio: base+" bg-amber-50 text-amber-700 border-amber-200",
+        Bajo: base+" bg-emerald-50 text-emerald-700 border-emerald-200",
+        Activo: base+" bg-sky-50 text-sky-700 border-sky-200",
+        Cerrado: base+" bg-slate-100 text-slate-700 border-slate-200",
+        Abierta: base+" bg-rose-50 text-rose-700 border-rose-200",
+        "En proceso": base+" bg-amber-50 text-amber-700 border-amber-200",
+        Cerrada: base+" bg-emerald-50 text-emerald-700 border-emerald-200",
+        Vencida: base+" bg-slate-900 text-white border-slate-900"
+      };
+      return `<span class="${map[kind] || (base+' bg-slate-50 text-slate-700 border-slate-200')}">${text}</span>`;
+    }
+
+    function populateGeo(){
+      const deps=[...new Set(people.map(p=>p.dep))].sort();
+      $("fDep").innerHTML = `<option value="">Departamento</option>` + deps.map(d=>`<option>${d}</option>`).join("");
+      syncProvDist();
+    }
+    function syncProvDist(){
+      const dep=$("fDep").value;
+      const provs=[...new Set(people.filter(p=>!dep||p.dep===dep).map(p=>p.prov))].sort();
+      $("fProv").innerHTML = `<option value="">Provincia</option>` + provs.map(p=>`<option>${p}</option>`).join("");
+      const prov=$("fProv").value;
+      const dists=[...new Set(people.filter(p=>(!dep||p.dep===dep)&&(!prov||p.prov===prov)).map(p=>p.dist))].sort();
+      $("fDist").innerHTML = `<option value="">Distrito</option>` + dists.map(d=>`<option>${d}</option>`).join("");
+    }
+    $("fDep").addEventListener("change", syncProvDist);
+    $("fProv").addEventListener("change", syncProvDist);
+
+    function readFilters(){
+      state.f = {
+        dep:$("fDep").value.trim(),
+        prov:$("fProv").value.trim(),
+        dist:$("fDist").value.trim(),
+        risk:$("fRisk").value.trim(),
+        case:$("fCase").value.trim(),
+        alert:$("fAlert").value.trim(),
+        dni:$("fDni").value.trim(),
+        name:$("fName").value.trim().toLowerCase(),
+        from:$("fFrom").value,
+        to:$("fTo").value,
+        log:($("fLog")?.value || "").trim().toLowerCase()
+      };
+    }
+
+    function filterCases(){
+      readFilters();
+      const f=state.f;
+      let rows = cases.map(c=>{
+        const p=people.find(x=>x.pid===c.pid);
+        return { ...c, p };
+      });
+
+      if(f.dep) rows=rows.filter(r=>r.p.dep===f.dep);
+      if(f.prov) rows=rows.filter(r=>r.p.prov===f.prov);
+      if(f.dist) rows=rows.filter(r=>r.p.dist===f.dist);
+      if(f.risk) rows=rows.filter(r=>r.risk===f.risk);
+      if(f.case) rows=rows.filter(r=>r.estado===f.case);
+      if(f.dni) rows=rows.filter(r=>r.p.dni.includes(f.dni));
+      if(f.name) rows=rows.filter(r=>r.p.name.toLowerCase().includes(f.name));
+      if(f.from) rows=rows.filter(r=>new Date(r.evalDate)>=new Date(f.from));
+      if(f.to) rows=rows.filter(r=>new Date(r.evalDate)<=new Date(f.to));
+
+      if(f.alert){
+        rows = rows.filter(r=>alerts.some(a=>a.cid===r.cid && a.state===f.alert));
+      }
+      return rows;
+    }
+
+    function computeKPIs(rows){
+      const active = rows.filter(r=>r.estado==="Activo").length;
+
+      const today = new Date().toISOString().slice(0,10);
+      const agenda = calls.filter(c=>c.date===today).length;
+
+      const inRangeCalls = calls.filter(c=>{
+        const f=state.f;
+        if(f.from && new Date(c.date) < new Date(f.from)) return false;
+        if(f.to && new Date(c.date) > new Date(f.to)) return false;
+        return true;
+      });
+      const prog = inRangeCalls.length || 0;
+      const eff = inRangeCalls.filter(c=>c.effective).length;
+      const pctEff = prog ? Math.round((eff/prog)*100) : 0;
+
+      const allAlerts = alerts.filter(a=>rows.some(r=>r.cid===a.cid));
+      const activeAlerts = allAlerts.filter(a=>a.state==="Abierta" || a.state==="En proceso").length;
+      const overdue = allAlerts.filter(a=>a.state==="Vencida").length;
+
+      const closed = allAlerts.filter(a=>a.state==="Cerrada" && a.closed);
+      const closedOnTime = closed.filter(a=>{
+        const hrs=SLA_H[a.level] || 72;
+        return (new Date(a.closed)-new Date(a.created)) <= hrs*3600*1000;
+      });
+      const pctSla = closed.length ? Math.round((closedOnTime.length/closed.length)*100) : 100;
+
+      return { active, agenda, pctEff, activeAlerts, overdue, pctSla };
+    }
+
+    function renderExec(rows){
+      const k=computeKPIs(rows);
+      view.kpis = {
+        PAM_Activos:k.active,
+        Agenda_Hoy:k.agenda,
+        Porc_Efectivas:k.pctEff+"%",
+        Alertas_Activas:k.activeAlerts,
+        Porc_Cierre_SLA:k.pctSla+"%",
+        Alertas_Vencidas:k.overdue
+      };
+
+      $("kAct").textContent = k.active;
+      $("kAgenda").textContent = k.agenda;
+      $("kEff").textContent = k.pctEff+"%";
+      $("kAlAct").textContent = k.activeAlerts;
+      $("kSla").textContent = k.pctSla+"%";
+      $("kOver").textContent = k.overdue;
+
+      const flags = [];
+      flags.push({t:"% efectivas", v:k.pctEff, ok:80, warn:65, unit:"%"});
+      flags.push({t:"% cierre SLA", v:k.pctSla, ok:90, warn:80, unit:"%"});
+      flags.push({t:"Vencidas", v:k.overdue, ok:0, warn:2, unit:""});
+
+      $("execFlags").innerHTML = flags.map(f=>{
+        let cls="bg-emerald-50 border-emerald-200 text-emerald-800", tag="OK";
+        if(f.t==="Vencidas"){
+          if(f.v>f.warn){ cls="bg-rose-50 border-rose-200 text-rose-800"; tag="Crítico"; }
+          else if(f.v>f.ok){ cls="bg-amber-50 border-amber-200 text-amber-800"; tag="Alerta"; }
+        } else {
+          if(f.v<f.warn){ cls="bg-rose-50 border-rose-200 text-rose-800"; tag="Crítico"; }
+          else if(f.v<f.ok){ cls="bg-amber-50 border-amber-200 text-amber-800"; tag="Alerta"; }
+        }
+        return `<div class="rounded-2xl border p-4 ${cls}">
+          <div class="flex items-center justify-between"><div class="font-semibold">${f.t}</div><div class="text-xs font-semibold">${tag}</div></div>
+          <div class="text-2xl font-semibold mt-1">${f.v}${f.unit}</div>
+          <div class="text-xs opacity-80 mt-2">Meta: ${f.t==="Vencidas" ? "0" : f.ok+f.unit}</div>
+        </div>`;
+      }).join("");
+
+      $("execMsg").textContent = (k.overdue>0 || k.pctSla<90) ? "Requiere acción de supervisión en SLA y backlog." : "Operación dentro de parámetros.";
+    }
+
+    function renderOps(rows){
+      const queue = rows
+        .filter(r=>r.estado==="Activo")
+        .map(r=>{
+          const call = calls.find(c=>c.cid===r.cid && c.date===r.nextCall) || { status:"Pendiente" };
+          return {
+            PAM:r.p.name, DNI:r.p.dni,
+            Territorio:`${r.p.dep}/${r.p.prov}/${r.p.dist}`,
+            Proxima: fmt(r.nextCall),
+            Estado: call.status,
+            Riesgo: r.risk,
+            Caso: r.cid
+          };
+        });
+
+      view.queue = queue;
+
+      $("tblQueue").innerHTML = queue.map(x=>`
+        <tr class="border-t">
+          <td class="px-3 py-2">${x.PAM}</td>
+          <td class="px-3 py-2 mono">${x.DNI}</td>
+          <td class="px-3 py-2 text-slate-600">${x.Territorio}</td>
+          <td class="px-3 py-2">${x.Proxima}</td>
+          <td class="px-3 py-2">${badge(x.Estado, x.Estado==="Pendiente"?"Medio":"Bajo")}</td>
+          <td class="px-3 py-2">${badge(x.Riesgo, x.Riesgo)}</td>
+          <td class="px-3 py-2">
+            <button class="rounded-lg px-3 py-1.5 text-sm bg-slate-900 text-white hover:bg-slate-800" onclick="openCase('${x.Caso}')">Ver</button>
+          </td>
+        </tr>
+      `).join("") || `<tr><td colspan="7" class="px-3 py-8 text-center text-slate-500">Sin resultados.</td></tr>`;
+
+      // críticos SLA
+      const crit = alerts
+        .filter(a=>rows.some(r=>r.cid===a.cid))
+        .filter(a=>a.state==="Abierta" || a.state==="En proceso")
+        .map(a=>{
+          const hrs = SLA_H[a.level] || 72;
+          const due = new Date(a.created).getTime() + hrs*3600*1000;
+          const leftHrs = (due - Date.now())/3600/1000;
+          return { ...a, leftHrs };
+        })
+        .filter(a=> (a.level==="Alto" && !a.firstAction) || a.leftHrs<=6 )
+        .sort((a,b)=>a.leftHrs-b.leftHrs)
+        .slice(0,6);
+
+      $("critSla").innerHTML = crit.map(a=>{
+        const c=cases.find(x=>x.cid===a.cid);
+        const p=people.find(x=>x.pid===c.pid);
+        return `<div class="rounded-xl border p-3 bg-slate-50">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="text-sm font-semibold">${p.name}</div>
+              <div class="text-xs text-slate-500">${p.dep}/${p.prov}/${p.dist}</div>
+            </div>
+            ${badge(a.state, a.state)}
+          </div>
+          <div class="mt-2 flex flex-wrap gap-2 items-center">
+            ${badge("Riesgo "+a.level, a.level)}
+            <span class="text-xs text-slate-600">Tipo: <b>${a.type}</b></span>
+            <span class="text-xs text-slate-600">Vence aprox.: <b>${Math.max(0,Math.round(a.leftHrs))}h</b></span>
+          </div>
+          <div class="mt-2">
+            <button class="rounded-lg px-3 py-1.5 text-sm bg-slate-900 text-white hover:bg-slate-800" onclick="openCase('${a.cid}')">Abrir caso</button>
+          </div>
+        </div>`;
+      }).join("") || `<div class="rounded-xl border p-3 bg-slate-50 text-sm text-slate-600">Sin críticos SLA con los filtros actuales.</div>`;
+    }
+
+    function renderCases(rows){
+      const out = rows.map(r=>{
+        const a=alerts.filter(x=>x.cid===r.cid);
+        const active=a.filter(x=>x.state==="Abierta"||x.state==="En proceso").length;
+        const overdue=a.filter(x=>x.state==="Vencida").length;
+        return {
+          Caso:r.cid, Nombre:r.p.name, DNI:r.p.dni,
+          Territorio:`${r.p.dep}/${r.p.prov}/${r.p.dist}`,
+          Riesgo:r.risk, Estado:r.estado,
+          Ultima: fmt(r.lastCall), Proxima: fmt(r.nextCall),
+          Alertas:`${a.length} (Act:${active}, Ven:${overdue})`
+        };
+      });
+      view.cases = out;
+
+      $("tblCases").innerHTML = out.map(x=>`
+        <tr class="border-t">
+          <td class="px-3 py-2 mono">${x.Caso}</td>
+          <td class="px-3 py-2">${x.Nombre}</td>
+          <td class="px-3 py-2 mono">${x.DNI}</td>
+          <td class="px-3 py-2 text-slate-600">${x.Territorio}</td>
+          <td class="px-3 py-2">${badge(x.Riesgo, x.Riesgo)}</td>
+          <td class="px-3 py-2">${badge(x.Estado, x.Estado)}</td>
+          <td class="px-3 py-2">${x.Ultima}</td>
+          <td class="px-3 py-2">${x.Proxima}</td>
+          <td class="px-3 py-2">${x.Alertas}</td>
+          <td class="px-3 py-2"><button class="rounded-lg px-3 py-1.5 text-sm bg-slate-900 text-white hover:bg-slate-800" onclick="openCase('${x.Caso}')">Ver</button></td>
+        </tr>
+      `).join("") || `<tr><td colspan="10" class="px-3 py-8 text-center text-slate-500">Sin resultados.</td></tr>`;
+    }
+
+    function renderQuality(rows){
+      const det = rows.map(r=>{
+        const dniOk=/^\d{8}$/.test(r.p.dni);
+        const telOk=/^\d{9}$/.test(r.p.tel||"");
+        const durOk=calls.some(c=>c.cid===r.cid && c.status==="Realizada" && (c.durMin||0)>0);
+        const obs=[];
+        if(!dniOk) obs.push("DNI inválido");
+        if(!telOk) obs.push("Teléfono inválido");
+        if(!durOk) obs.push("Falta duración");
+        if(!obs.length) obs.push("OK");
+        return { Caso:r.cid, PAM:r.p.name, DNI_OK:dniOk?"Sí":"No", TEL_OK:telOk?"Sí":"No", DUR_OK:durOk?"Sí":"No", Obs:obs.join("; ") };
+      });
+      view.quality = det;
+
+      const pct=(arr, k)=> arr.length ? Math.round((arr.filter(x=>x[k]==="Sí").length/arr.length)*100) : 0;
+      const a = { dni:pct(det,"DNI_OK"), tel:pct(det,"TEL_OK"), dur:pct(det,"DUR_OK") };
+
+      $("qualityCards").innerHTML = [
+        {t:"DNI válido", v:a.dni+"%"},
+        {t:"Teléfono válido", v:a.tel+"%"},
+        {t:"Duración registrada", v:a.dur+"%"},
+        {t:"Registros revisados", v:det.length}
+      ].map(x=>`
+        <div class="bg-white card rounded-2xl p-4">
+          <div class="text-xs text-slate-500">${x.t}</div>
+          <div class="text-2xl font-semibold mt-1">${x.v}</div>
+          <div class="text-xs text-slate-500 mt-2">Meta sugerida: ≥ 98%</div>
+        </div>
+      `).join("");
+
+      $("tblQuality").innerHTML = det.map(x=>`
+        <tr class="border-t">
+          <td class="px-3 py-2 mono">${x.Caso}</td>
+          <td class="px-3 py-2">${x.PAM}</td>
+          <td class="px-3 py-2">${x.DNI_OK}</td>
+          <td class="px-3 py-2">${x.TEL_OK}</td>
+          <td class="px-3 py-2">${x.DUR_OK}</td>
+          <td class="px-3 py-2 text-slate-600">${x.Obs}</td>
+        </tr>
+      `).join("") || `<tr><td colspan="6" class="px-3 py-8 text-center text-slate-500">Sin resultados.</td></tr>`;
+    }
+
+    function renderAudit(){
+      readFilters();
+      const q=state.f.log || "";
+      let out=[...logs].sort((a,b)=>a.ts<b.ts?1:-1);
+      if(q) out=out.filter(x=>(`${x.ts} ${x.user} ${x.area} ${x.action} ${x.context} ${x.detail}`).toLowerCase().includes(q));
+      view.logs = out.map(x=>({ Fecha:new Date(x.ts).toLocaleString("es-PE"), Usuario:x.user, Accion:x.action, Contexto:x.context, Detalle:x.detail }));
+
+      $("tblLogs").innerHTML = out.map(x=>`
+        <tr class="border-t">
+          <td class="px-3 py-2">${new Date(x.ts).toLocaleString("es-PE")}</td>
+          <td class="px-3 py-2">${x.user}</td>
+          <td class="px-3 py-2">${x.action}</td>
+          <td class="px-3 py-2 mono">${x.context}</td>
+          <td class="px-3 py-2 text-slate-600">${x.detail}</td>
+        </tr>
+      `).join("") || `<tr><td colspan="5" class="px-3 py-8 text-center text-slate-500">Sin logs.</td></tr>`;
+    }
+
+    // Modal caso
+    function openCase(cid){
+      state.selectedCid=cid;
+      const c=cases.find(x=>x.cid===cid);
+      const p=people.find(x=>x.pid===c.pid);
+      const a=alerts.filter(x=>x.cid===cid);
+      const l=logs.filter(x=>x.context===cid).slice(-30).reverse();
+
+      $("mTitle").textContent = `Caso ${cid} – ${p.name}`;
+      $("mSub").innerHTML = `DNI: <span class="mono">${p.dni}</span> • ${p.dep}/${p.prov}/${p.dist} • Tel: <span class="mono">${p.tel}</span>`;
+      $("mRisk").innerHTML = badge(c.risk, c.risk) + ` <span class="text-sm text-slate-600 ml-2">Estado: <b>${c.estado}</b></span>`;
+      $("mLast").textContent = fmt(c.lastCall);
+      $("mNext").textContent = fmt(c.nextCall);
+      $("mEval").textContent = c.evalText;
+
+      $("mAlerts").innerHTML = a.length ? a.map(x=>{
+        const created=new Date(x.created).toLocaleString("es-PE");
+        const closed=x.closed ? new Date(x.closed).toLocaleString("es-PE") : "—";
+        return `<div class="rounded-xl border p-3 bg-slate-50">
+          <div class="flex items-center justify-between">
+            <div class="text-sm font-semibold">${x.type}</div>${badge(x.state, x.state)}
+          </div>
+          <div class="mt-2 flex flex-wrap gap-2 items-center">
+            ${badge("Riesgo "+x.level, x.level)}
+            <span class="text-xs text-slate-600">Creada: <b>${created}</b></span>
+            <span class="text-xs text-slate-600">Cierre: <b>${closed}</b></span>
+          </div>
+        </div>`;
+      }).join("") : `<div class="text-sm text-slate-600">Sin alertas.</div>`;
+
+      $("mLog").innerHTML = l.length ? l.map(x=>`
+        <div class="rounded-xl border p-3 bg-slate-50">
+          <div class="text-xs text-slate-500">${new Date(x.ts).toLocaleString("es-PE")} • <b>${x.user}</b></div>
+          <div class="text-sm font-semibold mt-1">${x.area}: ${x.action}</div>
+          <div class="text-sm text-slate-700 mt-1">${x.detail}</div>
+        </div>
+      `).join("") : `<div class="text-sm text-slate-600">Sin bitácora.</div>`;
+
+      $("modalCase").classList.remove("hidden");
+      $("modalCase").classList.add("flex");
+    }
+    function closeModal(){
+      $("modalCase").classList.add("hidden");
+      $("modalCase").classList.remove("flex");
+    }
+
+    // Logging estándar (trazabilidad)
+    function logAction(area, action, detail){
+      logs.push({ ts:new Date().toISOString(), user: $("roleName").textContent, area, action, context: state.selectedCid || "-", detail });
+      renderAll();
+      if(state.selectedCid && !$("modalCase").classList.contains("hidden")) openCase(state.selectedCid);
+    }
+
+    // CSV
+    function exportCSV(rows, filename){
+      if(!rows || !rows.length){ alert("No hay datos para exportar."); return; }
+      const cols=Object.keys(rows[0]);
+      const esc=(v)=>`"${String(v??"").replaceAll('"','""')}"`;
+      const csv=[cols.join(","), ...rows.map(r=>cols.map(c=>esc(r[c])).join(","))].join("\n");
+      const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement("a");
+      a.href=url; a.download=filename||"export.csv";
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    // Render general
+    function renderAll(){
+      const rows=filterCases();
+      renderExec(rows);
+      renderOps(rows);
+      renderCases(rows);
+      renderQuality(rows);
+      renderAudit();
+    }
+
+    // Botones export por vista
+    $("btnExportQueue").addEventListener("click", ()=>exportCSV(view.queue,"cola_operativa.csv"));
+    $("btnExportCases").addEventListener("click", ()=>exportCSV(view.cases,"casos.csv"));
+    $("btnExportQuality").addEventListener("click", ()=>exportCSV(view.quality,"calidad.csv"));
+    $("btnExportLogs").addEventListener("click", ()=>exportCSV(view.logs,"logs.csv"));
+
+    $("btnExportAll").addEventListener("click", ()=>{
+      const t=state.tab;
+      if(t==="ops") return exportCSV(view.queue,"cola_operativa.csv");
+      if(t==="cases") return exportCSV(view.cases,"casos.csv");
+      if(t==="quality") return exportCSV(view.quality,"calidad.csv");
+      if(t==="audit") return exportCSV(view.logs,"logs.csv");
+      return exportCSV([view.kpis],"kpis.csv");
+    });
+
+    // Tabs
+    document.querySelectorAll(".tabBtn").forEach(btn=>{
+      btn.addEventListener("click", ()=>{
+        document.querySelectorAll(".tabBtn").forEach(b=>{
+          b.classList.remove("bg-slate-900","text-white");
+          b.classList.add("bg-slate-100");
+        });
+        btn.classList.add("bg-slate-900","text-white");
+        btn.classList.remove("bg-slate-100");
+
+        const tab=btn.dataset.tab;
+        state.tab=tab;
+
+        document.querySelectorAll(".tabPane").forEach(p=>p.classList.add("hidden"));
+        $("tab-"+tab).classList.remove("hidden");
+
+        renderAll();
+      });
+    });
+
+    // Filtros
+    $("btnApply").addEventListener("click", renderAll);
+    $("btnClear").addEventListener("click", ()=>{
+      ["fDep","fProv","fDist","fRisk","fCase","fAlert","fDni","fName","fFrom","fTo"].forEach(id=>$(id).value="");
+      syncProvDist();
+      renderAll();
+    });
+
+    // init
+    populateGeo();
+    renderAll();
+  </script>
+</body>
+</html>
